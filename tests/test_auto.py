@@ -263,6 +263,27 @@ def test_nonstandard_column_names(weekly_data):
     )
 
 
+@pytest.mark.parametrize(
+    "step_size,input_size,expected",
+    [(None, None, 20), (1, None, 28), (6, None, 18), (1, 15, 15)],
+)
+def test_seasonality_config_uses_first_training_window(step_size, input_size, expected):
+    df = pd.DataFrame({"unique_id": "a", "ds": range(35), "y": range(35)})
+    model = AutoMLForecast(models=[AutoRidge()], freq=1, season_length=7)
+    # Fix the features so the test is independent of the sampled transforms.
+    with patch.object(model, "_seasonality_based_config") as config:
+        config.return_value = lambda trial: {"lags": [1]}  # noqa: ARG005
+        model.fit(
+            df,
+            n_windows=3,
+            h=5,
+            num_samples=1,
+            step_size=step_size,
+            input_size=input_size,
+        )
+    assert config.call_args.kwargs["min_samples"] == expected
+
+
 @pytest.mark.parametrize("reuse_cv_splits", [False, True])
 def test_input_size_limits_training_rows(weekly_data, reuse_cv_splits):
     train, _, info = weekly_data

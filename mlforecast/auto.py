@@ -503,7 +503,11 @@ class AutoMLForecast:
             init_config = self.init_config
         else:
             min_size = ufp.counts_by_id(df, id_col)["counts"].min()
-            min_train_size = min_size - n_windows * h
+            # Match the first training window used by backtest_splits.
+            step = h if step_size is None else step_size
+            min_train_size = int(min_size) - h - (n_windows - 1) * step
+            if input_size is not None:
+                min_train_size = min(min_train_size, input_size)
             init_config = self._seasonality_based_config(
                 h=h,
                 min_samples=min_train_size,
